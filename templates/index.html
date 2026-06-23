@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Kitchen Hygiene AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"/>
+<link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+{% if not ppe_loaded %}
+<div class="model-banner">
+  ⚠ PPE model not loaded — place <strong>best_ppe.pt</strong> in the <code>model/</code> folder and restart.
+  {% if model_errors %} &nbsp;|&nbsp; {{ model_errors[0] }}{% endif %}
+</div>
+{% endif %}
+
+<div id="toast-container"></div>
+
+<!-- ═══ HEADER ══════════════════════════════════════════════════════════ -->
+<header class="app-header">
+  <div class="header-brand">
+    <svg class="brand-logo" viewBox="0 0 44 44" fill="none">
+      <circle cx="22" cy="22" r="21" stroke="#00ff88" stroke-width="1.5"/>
+      <path d="M12 32 C12 22 32 22 32 12" stroke="#00ff88" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <circle cx="22" cy="12" r="3" fill="#00ff88"/>
+      <circle cx="12" cy="32" r="3" fill="#00ff88"/>
+      <circle cx="32" cy="12" r="3" fill="#ff4444"/>
+    </svg>
+    <div>
+      <div class="brand-name">KITCHEN HYGIENE AI</div>
+      <div class="brand-sub">Multi-Camera PPE Compliance System</div>
+    </div>
+  </div>
+
+  <div class="header-center">
+    <div class="live-clock" id="live-clock">00:00:00</div>
+    <div class="conn-badge" id="conn-badge">
+      <span class="conn-dot"></span><span id="conn-text">Connecting…</span>
+    </div>
+  </div>
+
+  <div class="header-controls">
+    <button class="btn btn-primary" onclick="startWebcamSlot(0)">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zm14.553 1.106A1 1 0 0016 8v4a1 1 0 00.553.894l2 1A1 1 0 0020 13V7a1 1 0 00-1.447-.894l-2 1z"/></svg>
+      Webcam
+    </button>
+    <label class="btn btn-secondary" for="upload-main">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z"/></svg>
+      Upload Video
+    </label>
+    <input type="file" id="upload-main" accept=".mp4,.avi,.mov,.mkv" style="display:none" onchange="uploadToSlot(0,event)"/>
+    <div class="conf-wrap">
+      <span class="conf-label">CONF&nbsp;<span id="conf-val">0.50</span></span>
+      <input type="range" id="conf-slider" class="conf-slider" min="30" max="80" value="50" step="1" oninput="setConf(this.value)"/>
+    </div>
+    <button class="btn btn-icon" onclick="resetDashboard()" title="Reset all stats">⟳</button>
+    <button class="btn btn-icon sound-btn" id="btn-sound" onclick="toggleSound()" title="Toggle Sound">🔔</button>
+  </div>
+</header>
+
+<!-- ═══ MAIN LAYOUT ══════════════════════════════════════════════════════ -->
+<div class="main-layout">
+
+  <!-- LEFT: 4-Camera Grid -->
+  <div class="cam-section">
+    <div class="cam-grid" id="cam-grid">
+
+      {% for i in range(num_slots) %}
+      <div class="cam-cell" id="cam-cell-{{ i }}">
+        <div class="cam-header">
+          <span class="cam-label">CAM {{ i + 1 }}</span>
+          <span class="cam-status idle" id="cam-status-{{ i }}">IDLE</span>
+          <span class="cam-fps" id="cam-fps-{{ i }}">—</span>
+        </div>
+        <div class="cam-video-wrap" id="cam-wrap-{{ i }}">
+          <img class="cam-feed" id="cam-feed-{{ i }}" src="/video_feed/{{ i }}" alt="CAM {{ i + 1 }}"/>
+          <div class="cam-overlay" id="cam-overlay-{{ i }}">
+            <div class="cam-overlay-content">
+              <div class="cam-no-signal">CAM {{ i + 1 }}</div>
+              <div class="cam-no-signal-sub">Click to assign source</div>
+            </div>
+          </div>
+          <div class="cam-upload-prog" id="cam-prog-{{ i }}" style="display:none">
+            <div class="cam-prog-fill" id="cam-prog-fill-{{ i }}"></div>
+          </div>
+        </div>
+        <div class="cam-controls">
+          <button class="cam-btn" onclick="startWebcamSlot({{ i }})" title="Start webcam">📷</button>
+          <label class="cam-btn" for="cam-upload-{{ i }}" title="Upload video">📁</label>
+          <input type="file" id="cam-upload-{{ i }}" accept=".mp4,.avi,.mov,.mkv" style="display:none" onchange="uploadToSlot({{ i }}, event)"/>
+          <button class="cam-btn" onclick="togglePauseSlot({{ i }})" id="cam-pause-{{ i }}" title="Pause">⏸</button>
+          <button class="cam-btn cam-btn-stop" onclick="stopSlot({{ i }})" title="Stop">⏹</button>
+          <button class="cam-btn" onclick="screenshotSlot({{ i }})" title="Screenshot">📷</button>
+        </div>
+        <div class="cam-viol-bar" id="cam-viol-{{ i }}">No violations</div>
+      </div>
+      {% endfor %}
+
+    </div>
+  </div>
+
+  <!-- RIGHT: Stats + Alerts -->
+  <aside class="right-panel">
+
+    <!-- 4 Stat Cards -->
+    <div class="stats-grid">
+      <div class="stat-card workers-card">
+        <div class="stat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        </div>
+        <div class="stat-body">
+          <div class="stat-val" id="stat-workers">0</div>
+          <div class="stat-lbl">WORKERS</div>
+        </div>
+      </div>
+      <div class="stat-card viols-card" id="stat-card-viol">
+        <div class="stat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="stat-body">
+          <div class="stat-val danger" id="stat-violations">0</div>
+          <div class="stat-lbl">VIOLATIONS</div>
+        </div>
+      </div>
+      <div class="stat-card comp-card">
+        <div class="stat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="stat-body">
+          <div class="stat-val success" id="stat-compliance">100%</div>
+          <div class="stat-lbl">COMPLIANCE</div>
+        </div>
+      </div>
+      <div class="stat-card risk-card">
+        <div class="stat-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="stat-body">
+          <div class="stat-val warning" id="stat-risk">0</div>
+          <div class="stat-lbl">RISK SCORE</div>
+          <div class="risk-track"><div class="risk-fill" id="risk-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Alerts -->
+    <div class="alerts-card">
+      <div class="card-header">
+        <span class="card-title">LIVE ALERTS</span>
+        <span class="alert-badge" id="alert-badge">0</span>
+      </div>
+      <div class="alerts-body" id="alerts-body">
+        <div class="alerts-empty">No alerts — all cameras monitoring</div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<!-- ═══ CHARTS ══════════════════════════════════════════════════════════ -->
+<section class="charts-section">
+  <div class="chart-card">
+    <div class="card-header"><span class="card-title">COMPLIANCE TREND</span><span class="card-sub">live</span></div>
+    <div class="chart-box"><canvas id="chart-compliance"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="card-header"><span class="card-title">VIOLATIONS BY TYPE</span></div>
+    <div class="chart-box chart-donut"><canvas id="chart-viol-type"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="card-header"><span class="card-title">ACTIVE VIOLATIONS</span><span class="card-sub">per camera</span></div>
+    <div class="chart-box"><canvas id="chart-per-cam"></canvas></div>
+  </div>
+</section>
+
+<!-- ═══ DETECTION LOG ═══════════════════════════════════════════════════ -->
+<section class="log-section">
+  <div class="card-header log-header">
+    <span class="card-title">DETECTION LOG</span>
+    <div class="log-actions">
+      <button class="btn btn-sm" onclick="downloadCSV()">⬇ Download CSV</button>
+      <button class="btn btn-sm btn-red-sm" onclick="clearLog()">🗑 Clear Log</button>
+      <button class="btn btn-sm" onclick="takeScreenshot()">📷 Screenshot</button>
+      <span class="log-count" id="log-count">0 entries</span>
+    </div>
+  </div>
+  <div class="log-wrap">
+    <table class="log-table">
+      <thead>
+        <tr><th>TIME</th><th>CAMERA</th><th>VIOLATION TYPE</th><th>CONFIDENCE</th><th>SEVERITY</th></tr>
+      </thead>
+      <tbody id="log-tbody">
+        <tr><td colspan="5" class="log-empty">No violations logged yet</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/js/dashboard.js"></script>
+</body>
+</html>

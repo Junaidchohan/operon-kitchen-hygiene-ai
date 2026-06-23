@@ -1,0 +1,52 @@
+﻿# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+*.dylib
+*.dll
+*.lib
+
+# Model files (will use LFS for these)
+*.pt
+*.pth
+*.onnx
+*.pb
+*.h5
+*.weights
+*.bin
+
+# Media files (use LFS for large videos too)
+uploads/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+*.tmp
+*.temp
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Other
+*.zip
+*.tar.gz
+*.7z
+*.rar
